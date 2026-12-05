@@ -1499,8 +1499,9 @@ private struct RichDetailBlocksView: View {
                             DS.tick()
                             onTapImage(url)
                         } label: {
-                            CoverView(url: url, corner: 12, maxPixelSize: CoverPixels.hero)
-                                .aspectRatio(16 / 10, contentMode: .fit)
+                            // Reuse the full-width, original-aspect image and CoverStore loader.
+                            MangaPageImage(url: url)
+                                .id(url)
                                 .frame(maxWidth: .infinity)
                                 .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                                 .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(STVTheme.cardBorder, lineWidth: 0.6))
