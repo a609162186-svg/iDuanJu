@@ -1495,18 +1495,15 @@ private struct RichDetailBlocksView: View {
 
                 case .image(let url, let caption):
                     VStack(alignment: .leading, spacing: 6) {
-                        Button {
+                        // Only the loaded image opens the lightbox; retry remains a separate button.
+                        MangaPageImage(url: url, onTap: {
                             DS.tick()
                             onTapImage(url)
-                        } label: {
-                            // Reuse the full-width, original-aspect image and CoverStore loader.
-                            MangaPageImage(url: url)
-                                .id(url)
-                                .frame(maxWidth: .infinity)
-                                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(STVTheme.cardBorder, lineWidth: 0.6))
-                        }
-                        .buttonStyle(PressScale(scale: 0.99))
+                        })
+                            .id(url)
+                            .frame(maxWidth: .infinity)
+                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(STVTheme.cardBorder, lineWidth: 0.6))
                         if let caption, !caption.isEmpty {
                             Text(caption)
                                 .dsFont(12.5, relativeTo: .caption)
