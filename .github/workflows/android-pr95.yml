@@ -1,0 +1,68 @@
+name: Android PR95 APK
+
+on:
+  push:
+    branches: [build/android-pr95]
+    paths:
+      - .github/workflows/android-pr95.yml
+      - android/**
+      - shared/**
+      - STV/Resources/**
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Android release APK only
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: android-actions/setup-android@v3
+      - name: Build Android release with Python support
+        working-directory: android
+        shell: bash
+        run: |
+          set -o pipefail
+          chmod +x gradlew
+          ./gradlew :app:assembleRelease -Pidj.python=true --stacktrace --console=plain 2>&1 | tee "$RUNNER_TEMP/android-pr95-build.log"
+      - name: Record APK identity and checksums
+        shell: bash
+        run: |
+          mkdir -p android-build-output
+          cp android/app/build/outputs/apk/release/*.apk android-build-output/iDuanJu-PR95-android.apk
+          cp android/app/build/outputs/apk/release/output-metadata.json android-build-output/
+          {
+            echo "Repository: $GITHUB_REPOSITORY"
+            echo "Build commit: $GITHUB_SHA"
+            echo "Includes fix commit: 201610165af338cc372aa9abb5e832cb083a4913"
+            echo "Android only. Includes Python runtime; ARM64 and ARMv7."
+            echo "Uses a local debug signing key, not the upstream distribution key."
+            echo "Compiled APK only: no emulator or device tests were run."
+            echo "Back up existing app data before considering any uninstall."
+          } > android-build-output/BUILD-INFO.txt
+          (cd android-build-output && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iDuanJu-Android-PR95
+          path: android-build-output/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload Android build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-pr95-build-log
+          path: ${{ runner.temp }}/android-pr95-build.log
+          if-no-files-found: ignore
+          retention-days: 14
