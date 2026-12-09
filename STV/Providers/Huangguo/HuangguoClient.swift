@@ -426,7 +426,7 @@ actor HuangguoClient {
                 if !Self.deadCoverHost(abs) { return abs }
             }
         }
-        if let m = HTML.groups("(https://pic\\.(drleao|gwvoos)\\.cn/[^\"'\\s<>]+)", h) { return clean(m[1]) }
+        if let m = HTML.groups("(https://pic\\.(?:drleao\\.cn|gwvoos\\.com)/[^\"'\\s<>]+)", h) { return clean(m[1]) }
         if !listCover.isEmpty { return listCover }
         let og = HTML.resolve(page, HTML.ogImage(h))
         return Self.deadCoverHost(og) ? "" : og
@@ -507,7 +507,7 @@ actor HuangguoClient {
             if covers[id] != nil { continue }
             if let range = html.range(of: m[0]) {
                 let window = String(html[range.lowerBound...].prefix(1200))
-                if let c = HTML.groups("https://pic\\.(drleao|gwvoos)\\.cn[^\"\\s<>]+", window) {
+                if let c = HTML.groups("https://pic\\.(?:drleao\\.cn|gwvoos\\.com)[^\"\\s<>]+", window) {
                     covers[id] = c[0]
                 }
             }
