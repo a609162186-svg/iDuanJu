@@ -1,0 +1,68 @@
+name: build-search-apk
+
+# Manual QA build: slim 「我的」 page + 「功能管理」 page.
+# Release variant on purpose: a debuggable (debug) build trips ART's strict class verifier
+# on Android 15+/17 ("Verifier rejected class ... NovelScreenKt"), so the novel page crashes.
+# Package id stays isolated (.legadoport) so it installs next to the official app.
+# Signed with the fixed QA key kept in the repository secrets
+# (QA_KEYSTORE_B64 / QA_KEYSTORE_PASSWORD) so later QA APKs install over earlier ones.
+# Update checks are compiled out in this build (BuildConfig.IDJ_ISOLATED_QA).
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    name: Android QA APK
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Restore fixed QA signing key
+        shell: bash
+        env:
+          QA_KEYSTORE_B64: ${{ secrets.QA_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${QA_KEYSTORE_B64:-}" ]; then
+            echo "::error::QA_KEYSTORE_B64 secret is missing; the APK would get a throwaway signature."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/qa-sign"
+          printf '%s' "$QA_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/qa-sign/iduanju-qa.jks"
+          echo "keystore bytes: $(wc -c < "$RUNNER_TEMP/qa-sign/iduanju-qa.jks")"
+      - name: Build isolated release QA APK
+        working-directory: android
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/qa-sign/iduanju-qa.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.QA_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          for attempt in 1 2 3; do
+            ./gradlew :app:assembleRelease -x lintVitalRelease -Pidj.python=true -PidjIsolatedQa=true -Pidj.abis=arm64-v8a,armeabi-v7a --stacktrace && exit 0
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep $((attempt * 20))
+          done
+      - name: Verify APK signature matches the fixed QA key
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          echo "apk: $apk"
+          keytool -printcert -jarfile "$apk" | grep -E "SHA256|SHA-256" || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-search-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

@@ -26,6 +26,13 @@ android {
         targetSdk = 35
         versionCode = 122
         versionName = "1.0.22-android"
+        // QA isolation switch: an isolated-package QA build must never offer the official release as an
+        // "update" (installing it would just add a second app / confuse the tester), so update checks are off.
+        buildConfigField(
+            "boolean",
+            "IDJ_ISOLATED_QA",
+            (providers.gradleProperty("idjIsolatedQa").orNull?.takeIf { it == "true" || it == "mac" } != null).toString(),
+        )
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Chaquopy requires an explicit ABI list (each one costs about 17 MB): ARM by default, emulators with
         // -Pidj.abis=arm64-v8a,armeabi-v7a,x86_64. Without Python every ABI of the native dependencies is packaged.
@@ -53,6 +60,11 @@ android {
         release {
             isMinifyEnabled = false
             signingConfig = signingConfigs.getByName(if (hasDistributionKeystore) "distribution" else "debug")
+            // Same opt-in parallel QA install as debug: a release QA build keeps the isolated package id.
+            when (providers.gradleProperty("idjIsolatedQa").orNull) {
+                "true" -> applicationIdSuffix = ".legadoport"
+                "mac" -> applicationIdSuffix = ".legadoportmac"
+            }
         }
         debug {
             // Opt-in parallel QA install; never re-sign/uninstall or overwrite the owner's existing app.
